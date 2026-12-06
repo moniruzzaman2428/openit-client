@@ -12,8 +12,8 @@ import { formatLetterDate } from './notices/noticeExport';
 
 export const FORM_WIDTH = 794; // A4 width at 96 dpi
 const FORM_MIN_HEIGHT = 1123; // A4 height at 96 dpi
-const LOGO_URL = '/logo.png';
 
+const LOGO_URL = '/logo.png';
 const SERIF =
   "'Noto Serif Bengali', 'Kalpurush', 'SolaimanLipi', 'Nikosh', 'Noto Sans Bengali', 'Hind Siliguri', 'Nirmala UI', serif";
 const SANS =

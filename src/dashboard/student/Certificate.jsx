@@ -1,101 +1,144 @@
-import { useState, useEffect } from 'react';
-import { FaCertificate, FaSpinner, FaCheckCircle } from 'react-icons/fa';
+import { useEffect, useMemo, useState } from 'react';
+import { FaCertificate, FaCheckCircle, FaPrint, FaSpinner } from 'react-icons/fa';
 import { getCertificates } from '../../services/certificateService';
+import api from '../../services/api';
+// import CertificateTemplate from '../../components/CertificateTemplate';
+import { buildCertificateData } from '../../utils/certificateUtils';
+import CertificateTemplate from '../../components/CertificateTemplate';
 
+// If the certificate API does not populate father / mother / enrollment date,
+// the student's own profile is loaded as a fallback. Adjust endpoints to your API.
+const PROFILE_ENDPOINTS = ['/students/me', '/students/profile', '/auth/me'];
+
+const loadOwnProfile = async () => {
+  for (const url of PROFILE_ENDPOINTS) {
+    try {
+      const res = await api.get(url);
+      const d = res.data;
+      const profile = d?.data?.student || d?.student || d?.data?.user || d?.user || d?.data;
+      if (profile && typeof profile === 'object') return profile;
+    } catch {
+      /* try the next endpoint */
+    }
+  }
+  return {};
+};
+
+
+/* ---------------------------------------------------------------
+   Page
+--------------------------------------------------------------- */
 const Certificate = () => {
   const [certificates, setCertificates] = useState([]);
+  const [profile, setProfile] = useState({});
   const [loading, setLoading] = useState(true);
+  const [activeId, setActiveId] = useState(null);
 
   useEffect(() => {
-    const fetch = async () => {
+    let cancelled = false;
+
+    const load = async () => {
       try {
-        const res = await getCertificates();
-        setCertificates(res.data.certificates || []);
-      } catch (err) {
-        console.error(err);
+        const [certRes, ownProfile] = await Promise.all([getCertificates(), loadOwnProfile()]);
+        if (cancelled) return;
+        setCertificates(certRes.data?.certificates || []);
+        setProfile(ownProfile);
+      } catch (error) {
+        console.error('Certificate loading failed:', error);
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     };
-    fetch();
+
+    load();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
+  const validCertificates = useMemo(
+    () => certificates.filter((c) => c.status === 'valid'),
+    [certificates]
+  );
+
+  const activeCertificate =
+    validCertificates.find((c) => c._id === activeId) || validCertificates[0];
+
+  const data = useMemo(
+    () => buildCertificateData(activeCertificate, profile),
+    [activeCertificate, profile]
+  );
+
   if (loading) {
-    return <div className="flex justify-center py-16"><FaSpinner className="text-2xl text-primary animate-spin" /></div>;
+    return (
+      <div className="flex justify-center py-20">
+        <FaSpinner className="text-3xl text-primary animate-spin" />
+      </div>
+    );
   }
 
-  const validCert = certificates.find((c) => c.status === 'valid');
+  if (!activeCertificate) {
+    return (
+      <div className="max-w-lg mx-auto bg-white rounded-2xl shadow-sm border p-10 text-center">
+        <div className="w-20 h-20 mx-auto rounded-2xl bg-primary/10 text-primary flex items-center justify-center mb-5">
+          <FaCertificate className="text-4xl" />
+        </div>
+
+        <h2 className="text-xl font-bold text-dark mb-2">Certificate Not Available Yet</h2>
+
+        <p className="text-sm text-gray-500 leading-relaxed">
+          Your certificate will be available here after successful course completion and approval by the
+          institute admin.
+        </p>
+
+        <div className="mt-5 inline-flex items-center gap-2 bg-amber-50 text-amber-700 px-4 py-2 rounded-lg text-sm font-semibold">
+          <FaSpinner />
+          Awaiting Approval
+        </div>
+      </div>
+    );
+  }
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-dark">My Certificate</h1>
-        <p className="text-gray-500 text-sm">View your course completion certificate</p>
+    <div className="space-y-6 certificate-wrapper">
+      <div className="flex flex-wrap items-center justify-between gap-4 print:hidden">
+        <div>
+          <h1 className="text-2xl font-bold text-dark">My Certificate</h1>
+          <p className="text-sm text-gray-500 mt-1">Your official course completion certificate</p>
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          {validCertificates.length > 1 && (
+            <select
+              value={activeCertificate._id}
+              onChange={(e) => setActiveId(e.target.value)}
+              className="px-4 py-2.5 rounded-xl border border-gray-200 text-sm outline-none"
+            >
+              {validCertificates.map((c) => (
+                <option key={c._id} value={c._id}>
+                  {c.course?.title || c.certificateId}
+                </option>
+              ))}
+            </select>
+          )}
+
+          <button
+            onClick={() => window.print()}
+            className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-primary text-white text-sm font-semibold hover:opacity-90 transition"
+          >
+            <FaPrint />
+            Print / Save PDF
+          </button>
+        </div>
       </div>
 
-      {validCert ? (
-        <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden max-w-lg mx-auto">
-          <div className="bg-gradient-to-r from-primary to-[#0a3a63] p-6 text-white text-center">
-            <FaCertificate className="text-4xl mx-auto mb-2 opacity-80" />
-            <h2 className="text-xl font-bold">Certificate of Completion</h2>
-            <p className="text-white/70 text-sm mt-1">OPEN IT INSTITUTE</p>
-          </div>
-          <div className="p-6 space-y-3 text-sm">
-            <div className="flex items-center gap-2 text-success font-semibold mb-4">
-              <FaCheckCircle /> Valid Certificate
-            </div>
-            <div className="flex justify-between">
-              <span className="text-gray-500">Certificate ID</span>
-              <span className="font-mono font-semibold text-primary">{validCert.certificateId}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-gray-500">Course</span>
-              <span className="font-medium text-dark">{validCert.course?.title}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-gray-500">Duration</span>
-              <span className="font-medium text-dark">{validCert.duration || validCert.course?.duration || 'N/A'}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-gray-500">Completion Date</span>
-              <span className="font-medium text-dark">{new Date(validCert.completionDate).toLocaleDateString()}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-gray-500">Issue Date</span>
-              <span className="font-medium text-dark">{new Date(validCert.issueDate).toLocaleDateString()}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-gray-500">Verification Code</span>
-              <span className="font-mono text-xs text-gray-600">{validCert.verificationCode}</span>
-            </div>
-            <div className="pt-4 border-t border-gray-100">
-              <a
-                href={`/verify-certificate`}
-                className="block text-center text-sm text-primary font-medium hover:underline"
-              >
-                Verify on public page →
-              </a>
-            </div>
-          </div>
-        </div>
-      ) : (
-        <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-8 text-center max-w-lg mx-auto">
-          <div className="inline-flex items-center justify-center w-20 h-20 rounded-2xl bg-primary/10 text-primary mb-4">
-            <FaCertificate className="text-3xl" />
-          </div>
-          <h2 className="text-xl font-bold text-dark mb-2">Certificate Not Available Yet</h2>
-          <p className="text-sm text-gray-500 mb-4">
-            Your certificate will be issued by the admin after successful course completion.
-            Complete all modules and clear your dues.
-          </p>
-          <div className="bg-light rounded-xl p-4 text-left text-sm space-y-2">
-            <div className="flex justify-between">
-              <span className="text-gray-500">Status</span>
-              <span className="text-xs font-semibold bg-amber-100 text-amber-700 px-2 py-0.5 rounded-lg">In Progress</span>
-            </div>
-          </div>
-        </div>
-      )}
+      <CertificateTemplate data={data} />
+
+      <div className="flex items-center justify-center gap-2 text-sm text-green-600 font-semibold print:hidden">
+        <FaCheckCircle />
+        Official Valid Certificate
+      </div>
+
     </div>
   );
 };

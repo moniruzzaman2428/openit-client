@@ -26,6 +26,7 @@ import {
   FaClipboardList,
   FaChevronDown,
   FaTools,
+  FaCloudversify,
 } from 'react-icons/fa';
 import { useAuth } from '../../context/AuthContext';
 import logo from '../../assets/images/logo.png';
@@ -42,6 +43,7 @@ const primaryLinks = [
   { name: 'Notice', path: '/notices', icon: FaBell },
   { name: 'Gallery', path: '/gallery', icon: FaImages },
   { name: 'Results', path: '/results', icon: FaChartBar },
+  { name: 'Verify Certificate', path: '/verify-certificate', icon: FaCloudversify },
   { name: 'Student Info', path: '/student-info', icon: FaGraduationCap },
   { name: 'Contact', path: '/contact', icon: FaEnvelope },
 ];
