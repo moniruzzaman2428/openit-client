@@ -5,20 +5,68 @@ import { FaCertificate, FaSearch, FaCheckCircle, FaTimesCircle, FaSpinner } from
 import { verifyCertificate } from '../../services/certificateService';
 import SEO from '../../components/seo/SEO';
 
+const CENTER_CODE = '58155';
+
+const formatDate = (value) => {
+  const date = new Date(value);
+  if (!value || Number.isNaN(date.getTime())) return 'N/A';
+  return date.toLocaleDateString('en-GB', { day: '2-digit', month: 'long', year: 'numeric' });
+};
+
+const Info = ({ label, value, wide, mono }) => (
+  <div className={`rounded-xl bg-gray-50 px-4 py-3 ${wide ? 'sm:col-span-2' : ''}`}>
+    <dt className="text-xs text-gray-400">{label}</dt>
+    <dd className={`mt-0.5 text-sm font-semibold text-dark break-words ${mono ? 'font-mono' : ''}`}>
+      {value || 'N/A'}
+    </dd>
+  </div>
+);
+
+const ValidResult = ({ data }) => (
+  <div className="overflow-hidden rounded-2xl border border-success/30 bg-white">
+    <div className="flex items-center gap-3 bg-success/10 px-5 py-4">
+      <FaCheckCircle className="text-3xl text-success shrink-0" />
+      <div>
+        <p className="font-bold text-success">VALID CERTIFICATE</p>
+        <p className="text-xs text-gray-500">This certificate is verified and authentic.</p>
+      </div>
+    </div>
+
+    <div className="border-b border-dashed px-5 py-5 text-center">
+      <p className="text-xs text-gray-400">This certificate was awarded to</p>
+      <h3 className="mt-1 text-2xl font-bold text-primary break-words">{data.studentName}</h3>
+      <p className="mt-2 text-sm font-medium text-gray-600">{data.course}</p>
+    </div>
+
+    <dl className="grid grid-cols-1 sm:grid-cols-2 gap-2 p-4">
+      <Info label="Student ID" value={data.studentId} mono />
+      <Info label="Certificate ID" value={data.certificateId} mono />
+      <Info label="Course Duration" value={data.duration} />
+      <Info label="Completion Date" value={formatDate(data.completionDate)} />
+      <Info label="Issue Date" value={formatDate(data.issueDate)} wide />
+    </dl>
+
+    <div className="bg-primary px-5 py-4 text-center text-white">
+      <p className="font-bold tracking-wide">{data.institute || 'OPEN IT INSTITUTE'}</p>
+      <p className="mt-1 text-sm text-white/80">
+        কেন্দ্র কোড: <span className="font-mono font-bold text-white">{CENTER_CODE}</span>
+      </p>
+    </div>
+  </div>
+);
+
 const VerifyCertificate = () => {
   const [searchParams] = useSearchParams();
   const [certId, setCertId] = useState('');
   const [result, setResult] = useState(null);
   const [loading, setLoading] = useState(false);
 
-  // URL থেকে id নিয়ে অটো ফিল + অটো ভেরিফাই
+  // URL থেকে id নিয়ে অটো ফিল + অটো ভেরিফাই
   useEffect(() => {
     const idFromUrl = searchParams.get('id') || searchParams.get('certificateId');
 
     if (idFromUrl) {
       setCertId(idFromUrl.toUpperCase());
-
-      // অটো ভেরিফাই করতে চাইলে নিচের লাইন আনকমেন্ট করুন
       handleVerifyWithId(idFromUrl);
     }
   }, [searchParams]);
@@ -61,6 +109,9 @@ const VerifyCertificate = () => {
           <p className="text-white/80">
             Check the authenticity of any Open IT Institute certificate
           </p>
+          <p className="mt-3 inline-block rounded-full bg-white/10 px-4 py-1.5 text-sm">
+            কেন্দ্র কোড: <span className="font-mono font-bold">{CENTER_CODE}</span>
+          </p>
         </div>
       </section>
 
@@ -69,7 +120,7 @@ const VerifyCertificate = () => {
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
-            className="bg-white rounded-2xl shadow-lg p-8 border border-gray-100"
+            className="bg-white rounded-2xl shadow-lg p-5 sm:p-8 border border-gray-100"
           >
             <div className="text-center mb-6">
               <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-primary/10 text-primary mb-3">
@@ -109,54 +160,12 @@ const VerifyCertificate = () => {
               <motion.div
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
-                className={`mt-6 p-5 rounded-xl border ${
-                  result.valid
-                    ? 'bg-success/5 border-success/20'
-                    : 'bg-danger/5 border-danger/20'
-                }`}
+                className="mt-6"
               >
                 {result.valid ? (
-                  <div className="space-y-3">
-                    <div className="flex items-center gap-2 text-success font-bold">
-                      <FaCheckCircle /> VALID CERTIFICATE
-                    </div>
-                    <div className="text-sm space-y-1.5 text-gray-600">
-                      <p>
-                        <span className="font-medium text-dark">Student:</span>{' '}
-                        {result.data.studentName}
-                      </p>
-                      <p>
-                        <span className="font-medium text-dark">Student ID:</span>{' '}
-                        {result.data.studentId}
-                      </p>
-                      <p>
-                        <span className="font-medium text-dark">Course:</span>{' '}
-                        {result.data.course}
-                      </p>
-                      <p>
-                        <span className="font-medium text-dark">Certificate ID:</span>{' '}
-                        {result.data.certificateId}
-                      </p>
-                      <p>
-                        <span className="font-medium text-dark">Duration:</span>{' '}
-                        {result.data.duration || 'N/A'}
-                      </p>
-                      <p>
-                        <span className="font-medium text-dark">Completion:</span>{' '}
-                        {new Date(result.data.completionDate).toLocaleDateString()}
-                      </p>
-                      <p>
-                        <span className="font-medium text-dark">Issue Date:</span>{' '}
-                        {new Date(result.data.issueDate).toLocaleDateString()}
-                      </p>
-                      <p>
-                        <span className="font-medium text-dark">Institute:</span>{' '}
-                        {result.data.institute}
-                      </p>
-                    </div>
-                  </div>
+                  <ValidResult data={result.data} />
                 ) : (
-                  <div className="space-y-1">
+                  <div className="p-5 rounded-xl border bg-danger/5 border-danger/20 space-y-1">
                     <div className="flex items-center gap-2 text-danger font-bold">
                       <FaTimesCircle /> INVALID CERTIFICATE
                     </div>
