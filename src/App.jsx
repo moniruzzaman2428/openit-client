@@ -18,6 +18,8 @@ import StudentLayout from './layouts/StudentLayout';
 // Auth pages
 import Login from './pages/auth/Login';
 import Register from './pages/auth/Register';
+import ForgotPassword from './pages/auth/ForgotPassword';
+
 import Unauthorized from './pages/Unauthorized';
 import Loading from './components/Loading/Loading';
 import BlogAdminLayout from './layouts/BlogAdminLayout';
@@ -144,6 +146,7 @@ function App() {
           {/* Auth */}
           <Route path="/login" element={<PublicOnlyRoute><Login /></PublicOnlyRoute>} />
           <Route path="/register" element={<PublicOnlyRoute><Register /></PublicOnlyRoute>} />
+          <Route path="/forgot-password" element={<PublicOnlyRoute><ForgotPassword /></PublicOnlyRoute>} /> 
           <Route path="/unauthorized" element={<Unauthorized />} />
 
           <Route element={<BlogLayout />}>

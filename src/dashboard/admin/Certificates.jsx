@@ -23,6 +23,12 @@ import {
 import api from '../../services/api';
 import CertificateTemplate from '../../components/CertificateTemplate';
 import {
+  DURATIONS,
+  StudentPicker,
+  normalizeDuration,
+  withCompletion,
+} from './certificateForm';
+import {
   buildCertificateData,
   formatShortDate,
   idOf,
@@ -104,6 +110,12 @@ const Certificates = () => {
     [students]
   );
 
+  // Students who already have a certificate
+  const takenIds = useMemo(
+    () => new Set(certificates.map((c) => idOf(c.student))),
+    [certificates]
+  );
+
   const stats = useMemo(
     () => ({
       total: certificates.length,
@@ -151,7 +163,7 @@ const Certificates = () => {
       course: idOf(certificate.course) || '',
       startDate: toInputDate(data.startDate),
       completionDate: toInputDate(certificate.completionDate),
-      duration: certificate.duration || certificate.course?.duration || '',
+      duration: normalizeDuration(certificate.duration || certificate.course?.duration),
       grade: certificate.grade || 'A+',
       performance: certificate.performance || 'Excellent',
       status: certificate.status || 'valid',
@@ -159,19 +171,22 @@ const Certificates = () => {
     setShowModal(true);
   };
 
-  // Choosing a student fills course, duration and start date automatically
+  // Choosing a student fills course, duration, start and completion date
   const handleStudentChange = (studentId) => {
     const student = studentsById[studentId];
 
-    setForm((current) => ({
-      ...current,
-      student: studentId,
-      course: idOf(student?.course) || '',
-      duration: student?.course?.duration || '',
-      startDate: toInputDate(
-        pick(student?.enrollmentDate, student?.admissionDate, student?.joiningDate, student?.createdAt)
-      ),
-    }));
+    setForm((current) =>
+      withCompletion({
+        ...current,
+        student: studentId,
+        course: idOf(student?.course) || '',
+        duration: normalizeDuration(student?.course?.duration),
+        completionDate: '',
+        startDate: toInputDate(
+          pick(student?.enrollmentDate, student?.admissionDate, student?.joiningDate, student?.createdAt)
+        ),
+      })
+    );
   };
 
   const closeModal = () => {
@@ -183,6 +198,12 @@ const Certificates = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+
+    if (!editing && !form.student) {
+      Swal.fire({ icon: 'warning', title: 'Student সিলেক্ট করুন' });
+      return;
+    }
+
     setSaving(true);
 
     try {
@@ -450,20 +471,14 @@ const Certificates = () => {
             <form onSubmit={handleSubmit} className="p-5 space-y-4">
               <div>
                 <label className={labelCls}>Select Student *</label>
-                <select
-                  required
-                  disabled={Boolean(editing)}
+                <StudentPicker
+                  students={students}
+                  takenIds={takenIds}
                   value={form.student}
-                  onChange={(e) => handleStudentChange(e.target.value)}
+                  onChange={handleStudentChange}
+                  disabled={Boolean(editing)}
                   className={inputCls}
-                >
-                  <option value="">Select student</option>
-                  {students.map((s) => (
-                    <option key={s._id} value={s._id}>
-                      {s.name} ({s.studentId}) — {s.course?.title || 'No course'}
-                    </option>
-                  ))}
-                </select>
+                />
               </div>
 
               {selectedFormStudent && (
@@ -478,13 +493,30 @@ const Certificates = () => {
                 </div>
               )}
 
+              <div>
+                <label className={labelCls}>Course Duration</label>
+                <select
+                  value={form.duration}
+                  onChange={(e) => setForm(withCompletion({ ...form, duration: e.target.value }))}
+                  className={inputCls}
+                >
+                  <option value="">Duration বাছুন</option>
+                  {form.duration && !DURATIONS.includes(form.duration) && (
+                    <option value={form.duration}>{form.duration}</option>
+                  )}
+                  {DURATIONS.map((d) => (
+                    <option key={d} value={d}>{d}</option>
+                  ))}
+                </select>
+              </div>
+
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className={labelCls}>Start Date</label>
                   <input
                     type="date"
                     value={form.startDate}
-                    onChange={(e) => setForm({ ...form, startDate: e.target.value })}
+                    onChange={(e) => setForm(withCompletion({ ...form, startDate: e.target.value }))}
                     className={inputCls}
                   />
                 </div>
@@ -499,16 +531,6 @@ const Certificates = () => {
                     className={inputCls}
                   />
                 </div>
-              </div>
-
-              <div>
-                <label className={labelCls}>Course Duration</label>
-                <input
-                  value={form.duration}
-                  onChange={(e) => setForm({ ...form, duration: e.target.value })}
-                  placeholder="e.g. 6 Months"
-                  className={inputCls}
-                />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
